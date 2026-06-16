@@ -1,0 +1,12 @@
+.DS_Store
+target/
+.m2/
+.idea/
+.vscode/
+*.iml
+
+uploads/
+logs/
+.env
+
+downloaded-file
