@@ -2,9 +2,9 @@ spring:
   application:
     name: file-storage-service
   datasource:
-    url: jdbc:postgresql://localhost:5433/file_storage
-    username: file_storage
-    password: file_storage
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/file_storage}
+    username: ${SPRING_DATASOURCE_USERNAME:file_storage}
+    password: ${SPRING_DATASOURCE_PASSWORD:file_storage}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -15,8 +15,8 @@ spring:
       max-request-size: 25MB
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
       repositories:
         enabled: false
 
@@ -28,7 +28,25 @@ management:
 
 app:
   storage:
-    endpoint: http://localhost:9000
-    access-key: minioadmin
-    secret-key: minioadmin
-    bucket: file-storage
+    provider: ${APP_STORAGE_PROVIDER:minio}
+    endpoint: ${APP_STORAGE_ENDPOINT:}
+    access-key: ${APP_STORAGE_ACCESS_KEY:minioadmin}
+    secret-key: ${APP_STORAGE_SECRET_KEY:minioadmin}
+    bucket: ${APP_STORAGE_BUCKET:file-storage}
+    region: ${APP_STORAGE_REGION:us-east-1}
+  security:
+    jwt:
+      secret: ${APP_SECURITY_JWT_SECRET:dev-only-change-this-secret-before-deployment-32-bytes-min}
+      expiration: ${APP_SECURITY_JWT_EXPIRATION:1h}
+  rate-limit:
+    enabled: ${APP_RATE_LIMIT_ENABLED:true}
+    upload:
+      limit: ${APP_RATE_LIMIT_UPLOAD_LIMIT:10}
+      window: ${APP_RATE_LIMIT_UPLOAD_WINDOW:1m}
+    download:
+      limit: ${APP_RATE_LIMIT_DOWNLOAD_LIMIT:60}
+      window: ${APP_RATE_LIMIT_DOWNLOAD_WINDOW:1m}
+  ai:
+    enabled: ${APP_AI_ENABLED:true}
+    max-text-chars: ${APP_AI_MAX_TEXT_CHARS:12000}
+    embedding-dimensions: ${APP_AI_EMBEDDING_DIMENSIONS:64}

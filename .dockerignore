@@ -1,0 +1,9 @@
+.git
+.m2
+target
+*.log
+.env
+*.pem
+.DS_Store
+.idea
+.vscode

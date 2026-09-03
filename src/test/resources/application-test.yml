@@ -12,7 +12,25 @@ spring:
 
 app:
   storage:
+    provider: minio
     endpoint: http://localhost:9000
     access-key: minioadmin
     secret-key: minioadmin
     bucket: file-storage-test
+    region: us-east-1
+  security:
+    jwt:
+      secret: test-only-change-this-secret-before-deployment-32-bytes-min
+      expiration: 1h
+  rate-limit:
+    enabled: false
+    upload:
+      limit: 10
+      window: 1m
+    download:
+      limit: 60
+      window: 1m
+  ai:
+    enabled: true
+    max-text-chars: 12000
+    embedding-dimensions: 64

@@ -1,0 +1,67 @@
+services:
+  app:
+    build: .
+    container_name: file-storage-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      APP_STORAGE_PROVIDER: ${APP_STORAGE_PROVIDER}
+      APP_STORAGE_ENDPOINT: ${APP_STORAGE_ENDPOINT:-}
+      APP_STORAGE_ACCESS_KEY: ${APP_STORAGE_ACCESS_KEY:-}
+      APP_STORAGE_SECRET_KEY: ${APP_STORAGE_SECRET_KEY:-}
+      APP_STORAGE_BUCKET: ${APP_STORAGE_BUCKET}
+      APP_STORAGE_REGION: ${APP_STORAGE_REGION}
+      APP_SECURITY_JWT_SECRET: ${APP_SECURITY_JWT_SECRET}
+      APP_SECURITY_JWT_EXPIRATION: ${APP_SECURITY_JWT_EXPIRATION}
+      APP_RATE_LIMIT_ENABLED: ${APP_RATE_LIMIT_ENABLED}
+      APP_RATE_LIMIT_UPLOAD_LIMIT: ${APP_RATE_LIMIT_UPLOAD_LIMIT}
+      APP_RATE_LIMIT_UPLOAD_WINDOW: ${APP_RATE_LIMIT_UPLOAD_WINDOW}
+      APP_RATE_LIMIT_DOWNLOAD_LIMIT: ${APP_RATE_LIMIT_DOWNLOAD_LIMIT}
+      APP_RATE_LIMIT_DOWNLOAD_WINDOW: ${APP_RATE_LIMIT_DOWNLOAD_WINDOW}
+      APP_AI_ENABLED: ${APP_AI_ENABLED}
+      APP_AI_MAX_TEXT_CHARS: ${APP_AI_MAX_TEXT_CHARS}
+      APP_AI_EMBEDDING_DIMENSIONS: ${APP_AI_EMBEDDING_DIMENSIONS}
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: file-storage-postgres-prod
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: file-storage-redis-prod
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:

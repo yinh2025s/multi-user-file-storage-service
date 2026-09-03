@@ -1,9 +1,7 @@
 package com.vtfilestorage.storage;
 
-import io.minio.GetObjectArgs;
-import io.minio.GetObjectResponse;
-import io.minio.MinioClient;
-import io.minio.PutObjectArgs;
+import com.vtfilestorage.ai.FileUploadedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -22,18 +20,21 @@ public class FileStorageService {
 
     private static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
 
-    private final MinioClient minioClient;
+    private final ObjectStorageService objectStorageService;
     private final StorageProperties storageProperties;
     private final StoredFileRepository fileRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public FileStorageService(
-            MinioClient minioClient,
+            ObjectStorageService objectStorageService,
             StorageProperties storageProperties,
-            StoredFileRepository fileRepository
+            StoredFileRepository fileRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
-        this.minioClient = minioClient;
+        this.objectStorageService = objectStorageService;
         this.storageProperties = storageProperties;
         this.fileRepository = fileRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -51,12 +52,13 @@ public class FileStorageService {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             DigestInputStream digestInputStream = new DigestInputStream(multipartFile.getInputStream(), digest);
 
-            minioClient.putObject(PutObjectArgs.builder()
-                    .bucket(storageProperties.bucket())
-                    .object(objectKey)
-                    .stream(digestInputStream, multipartFile.getSize(), -1L)
-                    .contentType(contentType)
-                    .build());
+            objectStorageService.put(
+                    storageProperties.bucket(),
+                    objectKey,
+                    digestInputStream,
+                    multipartFile.getSize(),
+                    contentType
+            );
 
             String sha256 = HexFormat.of().formatHex(digest.digest());
             StoredFile storedFile = new StoredFile(
@@ -71,7 +73,9 @@ public class FileStorageService {
                     Instant.now()
             );
 
-            return fileRepository.save(storedFile);
+            StoredFile savedFile = fileRepository.save(storedFile);
+            eventPublisher.publishEvent(new FileUploadedEvent(savedFile.getId()));
+            return savedFile;
         } catch (NoSuchAlgorithmException e) {
             throw new FileStorageException("SHA-256 is not available on this JVM.", e);
         } catch (Exception e) {
@@ -89,11 +93,20 @@ public class FileStorageService {
         StoredFile metadata = fileRepository.findByIdAndOwnerId(fileId, ownerId)
                 .orElseThrow(() -> new FileNotFoundException("File not found."));
 
+        return downloadStoredFile(metadata);
+    }
+
+    @Transactional(readOnly = true)
+    public DownloadFile downloadWithoutOwnerCheck(UUID fileId) {
+        StoredFile metadata = fileRepository.findById(fileId)
+                .orElseThrow(() -> new FileNotFoundException("File not found."));
+
+        return downloadStoredFile(metadata);
+    }
+
+    private DownloadFile downloadStoredFile(StoredFile metadata) {
         try {
-            GetObjectResponse object = minioClient.getObject(GetObjectArgs.builder()
-                    .bucket(metadata.getBucketName())
-                    .object(metadata.getObjectKey())
-                    .build());
+            var object = objectStorageService.get(metadata.getBucketName(), metadata.getObjectKey());
             return new DownloadFile(metadata, object);
         } catch (Exception e) {
             throw new FileStorageException("Failed to download file.", e);

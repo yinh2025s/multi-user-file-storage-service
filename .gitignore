@@ -7,6 +7,10 @@ target/
 
 uploads/
 logs/
+tmp/
+output/
 .env
+*.pem
 
 downloaded-file
+app.jar
